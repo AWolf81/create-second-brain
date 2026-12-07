@@ -259,7 +259,7 @@ run() {
   # 3 = snapshot written, but some files could not be read. Worth a look, not a retry.
   [ "$rc" -eq 3 ] && echo "some files were unreadable; the snapshot was still written" >&2
   [ "$rc" -eq 0 ] || [ "$rc" -eq 3 ] || return 1
-  restic forget --tag code "${FORGET_ARGS[@]}" --prune || return 4
+  restic forget --tag code --group-by host,tags "${FORGET_ARGS[@]}" --prune || return 4
 }
 
 failed=0
@@ -285,6 +285,21 @@ exit "$failed"
 
 Do not "simplify" `run` with `set -e`. Bash ignores errexit inside a subshell whose status is
 tested by `||`, so a failed backup would fall through to `forget` and report success.
+
+Keep `--group-by host,tags` on `forget`. By default restic groups snapshots by host **and
+paths**, so adding a folder to `SOURCES` starts a new group. The snapshots from before the
+change then never expire: the retention policy keeps the last 14 "daily" ones of the old
+group forever, because that group gets no new snapshots.
+
+To preview a retention change by hand, load the settings and one repository first.
+Otherwise `FORGET_ARGS` is empty and restic answers "no policy was specified". `forget`
+without `--dry-run` deletes snapshots even without `--prune`, so the preview needs the flag:
+
+```bash
+source ~/.config/code-backup/settings
+source ~/.config/code-backup/repos/<name>.env
+restic forget --tag code --group-by host,tags "${FORGET_ARGS[@]}" --dry-run
+```
 
 `code-backup.service`:
 
